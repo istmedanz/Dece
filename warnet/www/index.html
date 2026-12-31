@@ -2,156 +2,255 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Warnetku</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Warnetku 3D</title>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
 <style>
-  :root { --bg:#14161d; --panel:#21242e; --line:#323645; --text:#eceef3; --muted:#8e93a3; --accent:#4cc38a; --warn:#f0a94a; --busy:#e0605c; --free:#3f9d6a; }
+  :root { --panel:rgba(20,23,32,.9); --line:#343848; --text:#eceef3; --muted:#9097a8; --accent:#4cc38a; }
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; }
-  body { font-family: system-ui, sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; height:100dvh; }
-  header { padding:12px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
-  h1 { font-size:18px; margin:0 0 8px; }
-  .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap:6px; }
-  .stat { background:var(--bg); border-radius:8px; padding:6px 8px; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0d0f14; font-family: system-ui, sans-serif; color:var(--text); }
+  canvas { display:block; position:fixed; inset:0; touch-action:none; z-index:0; }
+  #hud { position:fixed; z-index:2; top:0; left:0; right:0; padding:10px 12px 22px; background:linear-gradient(var(--panel), rgba(20,23,32,0)); pointer-events:none; }
+  h1 { font-size:17px; margin:0 0 6px; }
+  .stats { display:grid; grid-template-columns: repeat(3,1fr); gap:6px; }
+  .stat { background:rgba(0,0,0,.35); border-radius:8px; padding:5px 8px; }
   .stat span { display:block; font-size:11px; color:var(--muted); }
-  .stat b { font-size:15px; }
-  main { flex:1; overflow-y:auto; padding:12px; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap:8px; }
-  .pc { aspect-ratio:1; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:#fff; }
-  .pc.free { background:var(--free); }
-  .pc.busy { background:var(--busy); }
-  .pc small { font-weight:400; font-size:10px; opacity:.9; }
-  .log { margin-top:12px; font-size:13px; color:var(--muted); min-height:60px; line-height:1.5; }
-  .actions { display:grid; grid-template-columns: 1fr 1fr; gap:8px; padding:10px 12px; background:var(--panel); border-top:1px solid var(--line); }
-  button { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 8px; font:inherit; font-size:14px; cursor:pointer; text-align:left; }
-  button:disabled { opacity:.45; cursor:default; }
-  button b { display:block; font-size:14px; }
-  button small { color:var(--muted); font-size:11px; }
-  button.primary { border-color:var(--accent); }
-  .wide { grid-column: 1 / -1; }
+  .stat b { font-size:14px; }
+  #log { position:fixed; z-index:2; left:10px; right:10px; top:112px; font-size:12px; color:#d3d7e0; pointer-events:none; text-shadow:0 1px 2px #000; }
+  #log div { margin-bottom:3px; }
+  #bar { position:fixed; z-index:3; left:0; right:0; bottom:0; display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; padding:10px; background:var(--panel); border-top:1px solid var(--line); }
+  button { background:#1b1e28; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 6px; font:inherit; font-size:13px; text-align:left; }
+  button:disabled { opacity:.4; }
+  button b { display:block; font-size:13px; }
+  button small { color:var(--muted); font-size:10.5px; }
+  #reset { grid-column: 1 / -1; text-align:center; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Warnetku</h1>
+
+<div id="hud">
+  <h1>Warnetku 3D</h1>
   <div class="stats">
     <div class="stat"><span>Saldo</span><b id="money">Rp 0</b></div>
     <div class="stat"><span>Reputasi</span><b id="rep">0</b></div>
-    <div class="stat"><span>Potensi/jam</span><b id="rate">Rp 0</b></div>
+    <div class="stat"><span>PC</span><b id="pcCount">0</b></div>
   </div>
-</header>
+</div>
+<div id="log"></div>
 
-<main>
-  <div class="grid" id="pcs"></div>
-  <div class="log" id="log"></div>
-</main>
-
-<div class="actions">
+<div id="bar">
   <button id="buyPc"><b>Beli PC</b><small id="buyPcCost"></small></button>
-  <button id="upgrade"><b>Upgrade PC</b><small id="upgradeCost"></small></button>
+  <button id="upgrade"><b>Upgrade</b><small id="upgradeCost"></small></button>
   <button id="promo"><b>Iklan</b><small id="promoCost"></small></button>
-  <button id="reset" class="wide"><b>Mulai ulang</b><small>Hapus semua progres</small></button>
+  <button id="reset"><b>Mulai ulang</b><small>Hapus semua progres</small></button>
 </div>
 
-<script>
-// ---------- Pengaturan permainan ----------
-const TICK_MS = 1000;            // satu tick = 1 detik
-const SAVE_KEY = 'warnetku.save';
-const START = { money: 20000, rep: 0, pcs: 4, level: 1, lastSeen: Date.now() };
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- Pengaturan ----------
+const SAVE_KEY = 'warnetku3d.save';
+const START = { money: 20000, rep: 0, pcs: 4, level: 1 };
+const MAX_PCS = 16;
+const TICK_MS = 1000;           // satu tick = 1 detik
+const SESSION_AVG = 18;         // rata-rata lama sesi, dalam tick
 
 const fmt = (n) => 'Rp ' + Math.floor(n).toLocaleString('id-ID');
-const pcCost = (pcs) => 15000 * pcs * pcs;          // harga PC berikutnya
-const upgradeCost = (level) => 10000 * level * level; // harga naik level semua PC
-const promoCost = (rep) => 5000 + rep * 200;          // harga iklan
-const sessionPrice = (level) => 2000 + level * 1000;  // bayar per sesi
-const pricePerHour = (s) => s.pcs * sessionPrice(s.level) * 3600 / SESSION_SECS_AVG;
-const SESSION_SECS_AVG = 18;                          // rata-rata lama sesi (detik)
+const pcCost = (pcs) => 15000 * pcs * pcs;
+const upgradeCost = (level) => 10000 * level * level;
+const promoCost = (rep) => 5000 + rep * 200;
+const sessionPrice = (level) => 2000 + level * 1000;
 
+const $ = (id) => document.getElementById(id);
 let state = load();
-let sessions = [];   // { end: detik sisa } tiap PC yang sedang dipakai, index = nomor PC
-let logLines = [];
-
-function load() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return { ...START, ...JSON.parse(raw) };
-  } catch {}
-  return { ...START };
-}
-function save() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
-}
-
+const logLines = [];
 function log(msg) {
   logLines.unshift(msg);
-  logLines = logLines.slice(0, 6);
-  $('log').innerHTML = logLines.map((l) => `<div>${l}</div>`).join('');
+  logLines.length = Math.min(logLines.length, 5);
+  $('log').innerHTML = logLines.map(l => `<div>${l}</div>`).join('');
 }
-const $ = (id) => document.getElementById(id);
+function load() { try { return { ...START, ...JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') }; } catch { return { ...START }; } }
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {} }
 
-// ---------- Simulasi ----------
-// Setiap detik: ada peluang pelanggan datang. Peluang naik dengan reputasi.
-// Kalau ada PC kosong, pelanggan duduk dan membayar saat sesi selesai.
+// ---------- Scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d0f14);
+scene.fog = new THREE.Fog(0x0d0f14, 26, 46);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(0, 11, 13);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0.8);
+controls.enableDamping = true;
+controls.minDistance = 8;
+controls.maxDistance = 30;
+controls.maxPolarAngle = Math.PI * 0.46;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x202020, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+sun.position.set(6, 14, 8);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -12; sun.shadow.camera.right = 12;
+sun.shadow.camera.top = 12; sun.shadow.camera.bottom = -12;
+scene.add(sun);
+
+const mat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0.05 });
+function box(w, h, d, color, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+
+// Lantai dan dinding
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), mat(0x2a2e3b));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+box(18, 4, 0.3, 0x1b2030, 0, 2, -9);            // dinding belakang
+box(0.3, 4, 18, 0x1b2030, -9, 2, 0);            // dinding kiri
+box(0.3, 4, 18, 0x1b2030, 9, 2, 0);             // dinding kanan
+// Meja kasir di depan
+box(4.2, 1.05, 1.1, 0x6b4a2b, 5.6, 0.52, 6.2);
+box(4.4, 0.12, 1.3, 0x8a6236, 5.6, 1.1, 6.2);
+// Penanda pintu masuk
+const doorPos = new THREE.Vector3(-8.2, 0, 6.2);
+box(0.25, 2.4, 1.3, 0x3c8f64, -8.85, 1.2, 6.2);
+
+// ---------- PC ----------
+const pcSlots = [];   // { group, screen, hit, seat, customer }
+function pcPos(i) { return { x: -3.3 + (i % 4) * 2.2, z: -4.2 + Math.floor(i / 4) * 2.2 }; }
+function buildPc(i) {
+  const { x, z } = pcPos(i);
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  scene.add(group);
+  box(1.8, 0.1, 0.9, 0x5c4026, 0, 0.75, 0, group);      // meja
+  box(0.9, 0.04, 0.5, 0x222222, 0, 0.82, 0.08, group);  // keyboard
+  box(1.0, 0.65, 0.06, 0x111111, 0, 1.2, -0.3, group);  // bingkai monitor
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55),
+    new THREE.MeshStandardMaterial({ color: 0x1a2330, emissive: 0x000000 }));
+  screen.position.set(0, 1.2, -0.27); group.add(screen);
+  box(0.4, 0.8, 0.6, 0x1d1f26, 0.9, 0.4, 0, group);     // casing CPU
+  box(0.55, 0.85, 0.5, 0x33384a, 0, 0.45, 0.85, group); // kursi
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.7, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(0, 0.9, 0); hit.userData.pcIndex = i; group.add(hit);
+  pcSlots[i] = { group, screen, hit, seat: new THREE.Vector3(x, 0, z + 0.9), customer: null };
+  updateScreen(i);
+}
+function updateScreen(i) {
+  const s = pcSlots[i];
+  const busy = !!s.customer;
+  s.screen.material.color.setHex(busy ? 0x1f8f5f : 0x1a2330);
+  s.screen.material.emissive.setHex(busy ? 0x1f8f5f : 0x000000);
+  s.screen.material.emissiveIntensity = busy ? 0.6 : 0;
+}
+
+// ---------- Pelanggan ----------
+const customers = new Set();
+const shirtColors = [0xe0605c, 0x4f8ee0, 0xe0b04f, 0x9a6ce0, 0x4fe0a6, 0xe07ab0];
+function makeCustomer() {
+  const g = new THREE.Group();
+  const color = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.9, 10), mat(color));
+  body.position.y = 0.75; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), mat(0xf0c8a0));
+  head.position.y = 1.5; head.castShadow = true; g.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x222222));
+  hair.position.y = 1.55; g.add(hair);
+  g.position.copy(doorPos);
+  scene.add(g);
+  return { group: g, state: 'walk', target: null, pcIndex: -1, timer: 0 };
+}
+
+// Pelanggan baru duduk di PC kosong pertama
+function spawnCustomer() {
+  const free = pcSlots.findIndex((s, i) => i < state.pcs && s && !s.customer);
+  if (free === -1) return;
+  const c = makeCustomer();
+  c.pcIndex = free;
+  c.target = pcSlots[free].seat.clone();
+  pcSlots[free].customer = c;
+  customers.add(c);
+  updateScreen(free);
+}
+
+// ---------- Simulasi (per detik) ----------
 function tick() {
-  // isi sesi yang selesai
-  for (let i = 0; i < sessions.length; i++) {
-    if (sessions[i] > 0) {
-      sessions[i] -= 1;
-      if (sessions[i] === 0) {
+  for (const c of customers) {
+    if (c.state === 'sit') {
+      c.timer -= 1;
+      if (c.timer <= 0) {
         state.money += sessionPrice(state.level);
         state.rep += 1;
-        log(`Pelanggan selesai di PC ${i + 1}. +${fmt(sessionPrice(state.level))}`);
+        log(`PC ${c.pcIndex + 1} selesai. +${fmt(sessionPrice(state.level))}`);
+        pcSlots[c.pcIndex].customer = null;
+        updateScreen(c.pcIndex);
+        c.state = 'leave'; c.target = doorPos.clone(); c.pcIndex = -1;
       }
     }
   }
-  // pelanggan baru
-  const chance = Math.min(0.85, 0.25 + state.rep * 0.01);
-  if (Math.random() < chance) {
-    const free = sessions.findIndex((s) => s === 0);
-    if (free !== -1) {
-      sessions[free] = Math.round(SESSION_SECS_AVG * (0.5 + Math.random()));
+  const chance = Math.min(0.8, 0.2 + state.rep * 0.01);
+  if (Math.random() < chance) spawnCustomer();
+  save(); render();
+}
+
+// ---------- Animasi pelanggan ----------
+const clock = new THREE.Clock();
+function animateCustomers(dt) {
+  for (const c of [...customers]) {
+    const pos = c.group.position;
+    const dx = c.target.x - pos.x, dz = c.target.z - pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.05) {
+      const step = Math.min(dist, 2.4 * dt);
+      pos.x += (dx / dist) * step; pos.z += (dz / dist) * step;
+      c.group.rotation.y = Math.atan2(dx, dz);
+    } else if (c.state === 'walk') {
+      c.state = 'sit';
+      c.timer = Math.round(SESSION_AVG * (0.5 + Math.random()));
+      c.group.rotation.y = Math.PI;
+    } else if (c.state === 'leave') {
+      scene.remove(c.group); customers.delete(c);
     }
   }
-  save();
-  render();
 }
 
 // ---------- Tampilan ----------
 function render() {
   $('money').textContent = fmt(state.money);
   $('rep').textContent = Math.floor(state.rep);
-  $('rate').textContent = fmt(pricePerHour(state));
-
-  $('pcs').innerHTML = Array.from({ length: state.pcs }, (_, i) => {
-    const busy = (sessions[i] || 0) > 0;
-    return `<div class="pc ${busy ? 'busy' : 'free'}">PC ${i + 1}<small>${busy ? 'dipakai' : 'kosong'}</small></div>`;
-  }).join('');
-
-  const nextPc = pcCost(state.pcs);
-  $('buyPcCost').textContent = fmt(nextPc);
-  $('buyPc').disabled = state.money < nextPc;
-
-  const up = upgradeCost(state.level);
-  $('upgradeCost').textContent = `${fmt(up)} · level ${state.level}`;
-  $('upgrade').disabled = state.money < up;
-
-  const pr = promoCost(state.rep);
-  $('promoCost').textContent = `${fmt(pr)} · +5 reputasi`;
-  $('promo').disabled = state.money < pr;
+  $('pcCount').textContent = state.pcs;
+  const bc = pcCost(state.pcs);
+  $('buyPcCost').textContent = state.pcs >= MAX_PCS ? 'maksimal' : fmt(bc);
+  $('buyPc').disabled = state.pcs >= MAX_PCS || state.money < bc;
+  const uc = upgradeCost(state.level);
+  $('upgradeCost').textContent = `${fmt(uc)} · lv ${state.level}`;
+  $('upgrade').disabled = state.money < uc;
+  const pc = promoCost(state.rep);
+  $('promoCost').textContent = `${fmt(pc)} · +5 rep`;
+  $('promo').disabled = state.money < pc;
 }
 
-// ---------- Aksi pemain ----------
 $('buyPc').addEventListener('click', () => {
   const cost = pcCost(state.pcs);
-  if (state.money < cost) return;
-  state.money -= cost; state.pcs += 1; sessions.push(0);
-  log(`Beli PC baru. Sekarang ada ${state.pcs} PC.`); save(); render();
+  if (state.pcs >= MAX_PCS || state.money < cost) return;
+  state.money -= cost; buildPc(state.pcs); state.pcs += 1;
+  log(`PC baru terpasang. Total ${state.pcs} PC.`); save(); render();
 });
 $('upgrade').addEventListener('click', () => {
   const cost = upgradeCost(state.level);
   if (state.money < cost) return;
   state.money -= cost; state.level += 1;
-  log(`Upgrade berhasil. Bayaran per sesi naik ke ${fmt(sessionPrice(state.level))}.`); save(); render();
+  log(`Upgrade. Bayaran per sesi sekarang ${fmt(sessionPrice(state.level))}.`); save(); render();
 });
 $('promo').addEventListener('click', () => {
   const cost = promoCost(state.rep);
@@ -161,16 +260,51 @@ $('promo').addEventListener('click', () => {
 });
 $('reset').addEventListener('click', () => {
   if (!confirm('Mulai ulang dari nol? Progres akan hilang.')) return;
-  state = { ...START, lastSeen: Date.now() };
-  sessions = Array(state.pcs).fill(0); logLines = [];
-  $('log').innerHTML = ''; save(); render();
+  for (const c of customers) scene.remove(c.group);
+  customers.clear();
+  for (const s of pcSlots) if (s) scene.remove(s.group);
+  pcSlots.length = 0;
+  state = { ...START };
+  init(); save(); log('Mulai ulang.');
 });
 
-// ---------- Mulai ----------
-sessions = Array(state.pcs).fill(0);
-log('Selamat datang di Warnetku. Pelanggan akan datang sendiri, tunggu saja.');
-render();
+// Ketuk PC untuk melihat statusnya
+const ray = new THREE.Raycaster();
+const ptr = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerup', (e) => {
+  ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
+  ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(pcSlots.filter(Boolean).map(s => s.hit), false);
+  if (hits.length) {
+    const i = hits[0].object.userData.pcIndex;
+    log(`PC ${i + 1}: ${pcSlots[i].customer ? 'sedang dipakai' : 'kosong'}.`);
+  }
+});
+
+function init() {
+  for (let i = 0; i < state.pcs; i++) buildPc(i);
+  render();
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  animateCustomers(dt);
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+
+init();
+log('Selamat datang. Putar layar untuk melihat ruangan.');
 setInterval(tick, TICK_MS);
+loop();
 </script>
 </body>
 </html>
