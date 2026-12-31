@@ -1,13 +1,10 @@
 # Blueprint untuk Render: di dashboard Render pilih New > Blueprint lalu pilih repo ini.
+# Paket gratis: data chat hilang saat server restart, dan server tidur setelah beberapa menit tanpa akses.
 services:
   - type: web
     name: obrolin
     runtime: docker
-    plan: starter   # disk persisten hanya tersedia di paket berbayar
+    plan: free
     envVars:
       - key: OBROLIN_SECRET
         generateValue: true
-    disk:
-      name: obrolin-data
-      mountPath: /data
-      sizeGB: 1
