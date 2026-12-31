@@ -26,6 +26,18 @@
   button b { display:block; font-size:13px; }
   button small { color:var(--muted); font-size:10.5px; }
   #reset { grid-column: 1 / -1; text-align:center; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    #hud { padding:6px 10px 14px; }
+    h1 { display:none; }
+    .stat { padding:3px 6px; }
+    .stat b { font-size:13px; }
+    #log { top:auto; bottom:64px; left:10px; right:auto; max-width:45%; }
+    #bar { grid-template-columns: repeat(4, 1fr); padding:6px; gap:6px; }
+    #reset { grid-column: auto; }
+    button { padding:6px 5px; }
+    button b { font-size:12px; }
+    button small { font-size:9.5px; }
+  }
 </style>
 </head>
 <body>
