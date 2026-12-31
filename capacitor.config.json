@@ -1,6 +1,0 @@
-{
-  "appId": "id.contoh.obrolin",
-  "appName": "Obrolin",
-  "webDir": "www",
-  "android": { "allowMixedContent": false }
-}
