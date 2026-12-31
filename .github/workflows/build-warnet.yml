@@ -1,0 +1,40 @@
+name: Build Warnetku APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['warnet/**', '.github/workflows/build-warnet.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: warnet
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm install
+
+      - run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: warnet/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warnetku-debug-apk
+          path: warnet/android/app/build/outputs/apk/debug/*.apk

@@ -1,0 +1,20 @@
+{
+  "name": "warnet-game",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  }
+}

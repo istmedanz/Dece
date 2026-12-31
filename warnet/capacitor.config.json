@@ -1,0 +1,8 @@
+{
+  "appId": "id.contoh.warnetku",
+  "appName": "Warnetku",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
